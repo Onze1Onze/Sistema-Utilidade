@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Outro Lado — sincronização</title>
+  <script>
+    window.__OL_OBR_READY_BUFFER__ = null;
+    window.addEventListener("message", function (event) {
+      if (event.source !== window.parent || !event.data || event.data.id !== "OBR_READY") return;
+      window.__OL_OBR_READY_BUFFER__ = { data: event.data, origin: event.origin, replayed: false };
+    });
+  </script>
+</head>
+<body>
+  <script type="module" src="./src/background.js"></script>
+</body>
+</html>

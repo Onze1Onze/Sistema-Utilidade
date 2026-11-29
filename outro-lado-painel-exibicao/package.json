@@ -1,0 +1,10 @@
+{
+  "name": "outro-lado-painel-exibicao",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node --check src/app.js && node --check src/background.js && node --check src/constants.js && node --check src/protocol.js && node --check src/sandbox.js && node --check src/storage.js && node --check src/transfer.js && node --check src/validation.js"
+  }
+}
