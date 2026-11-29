@@ -261,9 +261,12 @@ async function initialize() {
   const initialMetadata = await OBR.room.getMetadata();
   publication = getPublication(initialMetadata);
 
+  // The background process sends DOCUMENT_READY through BroadcastChannel for players.
+  // Subscribe before requesting room state so a fast snapshot cannot be missed.
+  if (localChannel) localChannel.addEventListener("message", onLocalMessage);
+
   if (role === "GM") {
     buildAdmin();
-    if (localChannel) localChannel.addEventListener("message", onLocalMessage);
     draft = await getDraft();
     await refreshAdminFromRoom(initialMetadata);
     if (draft?.html) renderPreview(draft.html);
