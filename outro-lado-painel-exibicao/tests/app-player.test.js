@@ -5,19 +5,25 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 
 test("a interface do Jogador assina BroadcastChannel antes de sincronizar a sala", () => {
-  const initialize = source.match(/async function initialize\(\) \{([\s\S]*?)\n\}/)?.[1];
-  assert.ok(initialize, "initialize precisa existir");
+  const start = source.indexOf("async function initialize() {");
+  const end = source.indexOf("\nreplayBufferedOwlbearReady();", start);
+  assert.notEqual(start, -1, "initialize precisa existir");
+  assert.ok(end > start, "o bloco initialize precisa terminar");
+  const initialize = source.slice(start, end);
   const subscribeAt = initialize.indexOf('localChannel.addEventListener("message", onLocalMessage)');
   const roleBranchAt = initialize.indexOf('if (role === "GM")');
   assert.notEqual(subscribeAt, -1, "o app precisa assinar o canal local");
   assert.ok(subscribeAt < roleBranchAt, "a inscrição deve acontecer antes da separação Mestre/Jogador");
-  assert.doesNotMatch(initialize.slice(roleBranchAt), /localChannel\.addEventListener\("message", onLocalMessage\)/,
+  assert.equal(initialize.slice(roleBranchAt).includes('localChannel.addEventListener("message", onLocalMessage)'), false,
     "a inscrição não pode existir somente dentro do ramo GM");
 });
 
 test("o evento DOCUMENT_READY é encaminhado à renderização do Jogador", () => {
-  const handler = source.match(/function onLocalMessage\(event\) \{[\s\S]*?\n\}/)?.[0];
-  assert.ok(handler, "onLocalMessage precisa existir");
+  const start = source.indexOf("function onLocalMessage(event) {");
+  const end = source.indexOf("\nfunction buildPlayer()", start);
+  assert.notEqual(start, -1, "onLocalMessage precisa existir");
+  assert.ok(end > start, "o bloco onLocalMessage precisa terminar");
+  const handler = source.slice(start, end);
   let displayed = null;
   const onLocalMessage = new Function(
     "pendingCommands", "clearTimeout", "publication", "draft", "updatePublicationControls",
