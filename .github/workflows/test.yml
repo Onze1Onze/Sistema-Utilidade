@@ -18,3 +18,6 @@ jobs:
 
       - name: Test Outro Lado extension
         run: cd outro-lado-painel-ameacas && npm test && npm run check
+
+      - name: Test Outro Lado HTML display
+        run: cd outro-lado-painel-exibicao && npm test && npm run check
