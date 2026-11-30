@@ -15,7 +15,8 @@ Manifesto: `https://github.com/Onze1Onze/Sistema-Utilidade/blob/main/outro-lado-
 
 - `src/app.js`: identificação do papel e interfaces do Mestre/Jogador.
 - `src/background.js`: sincronização persistente, validação de remetentes e transferência segmentada.
-- `src/storage.js`: armazenamento local com IndexedDB.
+- `src/storage.js`: armazenamento local com IndexedDB, incluindo preferências de enquadramento.
+- `src/layout.js`: normalização e aplicação da escala e posição do HTML.
 - `src/validation.js`: validação do arquivo e limite de tamanho.
 - `src/transfer.js`: SHA-256, codificação UTF-8 e segmentação dos bytes.
 - `src/protocol.js`: identificadores e reconhecimento das confirmações.
@@ -30,6 +31,10 @@ O limite do documento é 2 MiB (UTF-8). Arquivos grandes são divididos em bloco
 O processo `background_url` mantém a transferência funcionando depois que a janela do painel é fechada, enquanto o Owlbear e a conexão do Mestre permanecem ativos. Sem um serviço externo de armazenamento, não existe uma cópia remota do documento que possa ser entregue quando o dispositivo do Mestre estiver totalmente desconectado. Um novo participante poderá recuperar a publicação assim que o processo de fundo do Mestre voltar a estar conectado.
 
 A publicação é conteúdo compartilhado, não um segredo. A interface administrativa e os comandos de alteração são exclusivos do papel `GM`; as solicitações dos jogadores servem apenas para recuperar a versão publicada.
+
+## Ajuste do enquadramento
+
+O Mestre pode ajustar a escala e a posição horizontal/vertical da própria prévia. Cada jogador dispõe de um botão **AJUSTAR TELA** sobre a exibição, com os mesmos controles e ações para centralizar ou reiniciar. Essas preferências são locais e independentes: o ajuste de uma pessoa não altera a tela dos outros participantes. As configurações ficam salvas no IndexedDB do dispositivo e continuam após fechar e reabrir a extensão. A faixa de escala é de 50% a 200%, e o deslocamento horizontal/vertical vai de -50% a +50% da área de exibição. O conteúdo do arquivo HTML não é modificado; apenas o iframe é reposicionado e redimensionado.
 
 ## Isolamento do HTML
 
