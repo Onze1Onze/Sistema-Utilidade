@@ -4,12 +4,12 @@
   "manifest_version": 1,
   "description": "O Mestre publica documentos HTML interativos para exibição sincronizada aos jogadores.",
   "author": "Onze1Onze",
-  "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/a8fe427954e2066ce3332163c6c4f3167042e282/outro-lado-painel-exibicao/icon.svg",
-  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/a8fe427954e2066ce3332163c6c4f3167042e282/outro-lado-painel-exibicao/background.html",
+  "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/70fb428733cc7744039e677f6584f6fc23f4c48d/outro-lado-painel-exibicao/icon.svg",
+  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/70fb428733cc7744039e677f6584f6fc23f4c48d/outro-lado-painel-exibicao/background.html",
   "action": {
     "title": "Painel de Exibição",
-    "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/a8fe427954e2066ce3332163c6c4f3167042e282/outro-lado-painel-exibicao/icon.svg",
-    "popover": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/a8fe427954e2066ce3332163c6c4f3167042e282/outro-lado-painel-exibicao/index.html",
+    "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/70fb428733cc7744039e677f6584f6fc23f4c48d/outro-lado-painel-exibicao/icon.svg",
+    "popover": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/70fb428733cc7744039e677f6584f6fc23f4c48d/outro-lado-painel-exibicao/index.html",
     "width": 1120,
     "height": 820
   }
