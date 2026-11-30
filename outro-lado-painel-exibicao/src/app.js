@@ -1,10 +1,11 @@
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 import { LOCAL_CHANNEL, META_KEY, DEFAULT_PUBLICATION, MAX_DOCUMENT_BYTES } from "./constants.js";
-import { saveDraft, getDraft, getDocument } from "./storage.js";
+import { saveDraft, getDraft, getDocument, getLayoutSettings, saveLayoutSettings } from "./storage.js";
 import { readHtmlFile } from "./validation.js";
 import { encodeDocument } from "./transfer.js";
 import { createSandboxFrame, addDocumentPolicy } from "./sandbox.js";
 import { createRequestId } from "./protocol.js";
+import { DEFAULT_LAYOUT, normalizeLayout, applyLayout } from "./layout.js";
 
 const root = document.querySelector("#app");
 const localChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel(LOCAL_CHANNEL) : null;
@@ -13,6 +14,9 @@ let role = "PLAYER";
 let publication = { ...DEFAULT_PUBLICATION };
 let draft = null;
 let currentViewerVersion = null;
+let layoutSettings = { ...DEFAULT_LAYOUT };
+let layoutScope = "gm";
+let activeLayoutFrame = null;
 
 function replayBufferedOwlbearReady() {
   if (OBR.isReady) return;
@@ -65,17 +69,93 @@ function updateFileInformation() {
   updatePublicationControls();
 }
 
+function layoutControlsMarkup(id, subtitle) {
+  return `
+    <section id="${id}" class="layout-controls" aria-label="Ajuste do enquadramento">
+      <div class="layout-controls-heading">
+        <span>ENQUADRAMENTO</span>
+        <small>${subtitle}</small>
+      </div>
+      <label class="layout-field">
+        <span>ESCALA <output data-layout-output="zoom">100%</output></span>
+        <input type="range" min="50" max="200" step="5" value="100" data-layout-control="zoom" />
+      </label>
+      <label class="layout-field">
+        <span>POSIÇÃO HORIZONTAL <output data-layout-output="x">0%</output></span>
+        <input type="range" min="-50" max="50" step="1" value="0" data-layout-control="x" />
+      </label>
+      <label class="layout-field">
+        <span>POSIÇÃO VERTICAL <output data-layout-output="y">0%</output></span>
+        <input type="range" min="-50" max="50" step="1" value="0" data-layout-control="y" />
+      </label>
+      <div class="layout-actions">
+        <button class="button button-secondary layout-action" type="button" data-layout-action="center">CENTRALIZAR</button>
+        <button class="button button-secondary layout-action" type="button" data-layout-action="reset">REINICIAR</button>
+      </div>
+    </section>`;
+}
+
+function updateLayoutControlDisplay(container = root) {
+  if (!container) return;
+  container.querySelectorAll("[data-layout-control]").forEach((control) => {
+    control.value = String(layoutSettings[control.dataset.layoutControl]);
+  });
+  container.querySelectorAll("[data-layout-output]").forEach((output) => {
+    const key = output.dataset.layoutOutput;
+    output.textContent = `${layoutSettings[key]}%`;
+  });
+}
+
+function persistLayoutSettings() {
+  void saveLayoutSettings(layoutScope, layoutSettings).catch((error) => {
+    console.warn("[Outro Lado — Painel de Exibição] Não foi possível salvar o enquadramento:", error);
+  });
+}
+
+function updateLayout(nextSettings, persist = false) {
+  layoutSettings = normalizeLayout({ ...layoutSettings, ...nextSettings });
+  applyLayout(activeLayoutFrame, layoutSettings);
+  updateLayoutControlDisplay();
+  if (persist) persistLayoutSettings();
+}
+
+function bindLayoutControls(selector) {
+  const container = root.querySelector(selector);
+  if (!container) return;
+  container.querySelectorAll("[data-layout-control]").forEach((control) => {
+    const key = control.dataset.layoutControl;
+    control.addEventListener("input", () => updateLayout({ [key]: Number(control.value) }));
+    control.addEventListener("change", () => persistLayoutSettings());
+  });
+  container.querySelectorAll("[data-layout-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.layoutAction === "center") {
+        updateLayout({ x: 0, y: 0 }, true);
+      } else {
+        updateLayout(DEFAULT_LAYOUT, true);
+      }
+    });
+  });
+  updateLayoutControlDisplay(container);
+}
+
 function renderPreview(html) {
   const preview = document.querySelector("#preview");
   if (!preview) return;
   preview.replaceChildren();
+  activeLayoutFrame = null;
   if (!html) {
     preview.classList.add("preview-empty");
     return;
   }
   preview.classList.remove("preview-empty");
+  const stage = document.createElement("div");
+  stage.className = "document-stage";
   const frame = createSandboxFrame(html, { className: "document-frame", title: "Pré-visualização HTML" });
-  preview.append(frame);
+  stage.append(frame);
+  preview.append(stage);
+  activeLayoutFrame = frame;
+  applyLayout(activeLayoutFrame, layoutSettings);
 }
 
 function buildAdmin() {
@@ -101,6 +181,7 @@ function buildAdmin() {
           <button id="hide-button" class="button button-secondary" type="button" disabled>OCULTAR</button>
           <button id="remove-button" class="button button-danger" type="button" disabled>REMOVER</button>
         </div>
+        ${layoutControlsMarkup("admin-layout-controls", "AJUSTE LOCAL · MESTRE")}
         <p id="status" class="status-line" data-tone="neutral" role="status">Aguardando um documento HTML.</p>
         <div class="manager-note">O documento é executado isoladamente. Recursos externos precisam usar URLs acessíveis ou estar incorporados no próprio HTML.</div>
       </aside>
@@ -115,6 +196,7 @@ function buildAdmin() {
   document.querySelector("#publish-button").addEventListener("click", () => dispatchCommand("PUBLISH"));
   document.querySelector("#hide-button").addEventListener("click", () => dispatchCommand("HIDE"));
   document.querySelector("#remove-button").addEventListener("click", () => dispatchCommand("REMOVE"));
+  bindLayoutControls("#admin-layout-controls");
   updatePublicationControls();
   updateFileInformation();
 }
@@ -211,21 +293,40 @@ function onLocalMessage(event) {
 function buildPlayer() {
   document.body.className = "player-mode";
   root.className = "player-root";
-  root.replaceChildren();
+  root.innerHTML = `
+    <div id="player-stage" class="document-stage" aria-label="Documento publicado"></div>
+    <div class="player-adjuster">
+      <button id="player-adjust-toggle" class="adjust-toggle" type="button" aria-expanded="false" aria-controls="player-layout-controls">AJUSTAR TELA</button>
+      ${layoutControlsMarkup("player-layout-controls", "AJUSTE LOCAL · JOGADOR")}
+    </div>`;
   root.setAttribute("aria-label", "Área de exibição");
+  const toggle = root.querySelector("#player-adjust-toggle");
+  const panel = root.querySelector("#player-layout-controls");
+  panel.hidden = true;
+  toggle.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    toggle.textContent = panel.hidden ? "AJUSTAR TELA" : "FECHAR AJUSTE";
+  });
+  bindLayoutControls("#player-layout-controls");
 }
 
 function clearPlayerDocument() {
   currentViewerVersion = null;
-  root.replaceChildren();
+  root.querySelector("#player-stage")?.replaceChildren();
+  activeLayoutFrame = null;
 }
 
 function showPlayerDocument(documentRecord) {
   if (role !== "PLAYER" || !documentRecord?.html || !documentRecord.version) return;
   if (currentViewerVersion === documentRecord.version) return;
-  clearPlayerDocument();
+  const stage = root.querySelector("#player-stage");
+  if (!stage) return;
+  stage.replaceChildren();
   const frame = createSandboxFrame(documentRecord.html, { className: "player-document", title: "Documento publicado pelo Mestre" });
-  root.append(frame);
+  stage.append(frame);
+  activeLayoutFrame = frame;
+  applyLayout(activeLayoutFrame, layoutSettings);
   currentViewerVersion = documentRecord.version;
 }
 
@@ -266,12 +367,16 @@ async function initialize() {
   if (localChannel) localChannel.addEventListener("message", onLocalMessage);
 
   if (role === "GM") {
+    layoutScope = "gm";
+    layoutSettings = normalizeLayout(await getLayoutSettings(layoutScope));
     buildAdmin();
     draft = await getDraft();
     await refreshAdminFromRoom(initialMetadata);
     if (draft?.html) renderPreview(draft.html);
     OBR.room.onMetadataChange((metadata) => { void refreshAdminFromRoom(metadata); });
   } else {
+    layoutScope = "player";
+    layoutSettings = normalizeLayout(await getLayoutSettings(layoutScope));
     buildPlayer();
     await refreshPlayerFromRoom(initialMetadata);
     OBR.room.onMetadataChange((metadata) => { void refreshPlayerFromRoom(metadata); });
