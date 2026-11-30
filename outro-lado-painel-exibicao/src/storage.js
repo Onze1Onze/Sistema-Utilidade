@@ -112,3 +112,21 @@ export async function clearAllDocuments() {
     transaction.onerror = () => reject(transaction.error ?? new Error("Falha ao limpar os documentos."));
   });
 }
+
+
+export async function getLayoutSettings(scope) {
+  if (scope !== "gm" && scope !== "player") throw new TypeError("Perfil de enquadramento inválido.");
+  return getRecord(`layout:${scope}`);
+}
+
+export async function saveLayoutSettings(scope, settings) {
+  if (scope !== "gm" && scope !== "player") throw new TypeError("Perfil de enquadramento inválido.");
+  if (!settings || typeof settings !== "object") throw new TypeError("Configuração de enquadramento inválida.");
+  return putRecord({
+    id: `layout:${scope}`,
+    x: settings.x,
+    y: settings.y,
+    zoom: settings.zoom,
+    updatedAt: Date.now()
+  });
+}
