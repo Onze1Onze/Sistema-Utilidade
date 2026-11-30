@@ -37,3 +37,9 @@ test("o evento DOCUMENT_READY é encaminhado à renderização do Jogador", () =
   onLocalMessage({ data: { type: "DOCUMENT_READY", document: record } });
   assert.equal(displayed, record);
 });
+
+
+test("o iframe do Jogador usa a mesma camada de enquadramento da prévia", () => {
+  assert.match(source, /className: "document-frame player-document"/);
+  assert.match(source, /applyLayout\(activeLayoutFrame, layoutSettings\)/);
+});
