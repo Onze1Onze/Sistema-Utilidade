@@ -323,7 +323,7 @@ function showPlayerDocument(documentRecord) {
   const stage = root.querySelector("#player-stage");
   if (!stage) return;
   stage.replaceChildren();
-  const frame = createSandboxFrame(documentRecord.html, { className: "player-document", title: "Documento publicado pelo Mestre" });
+  const frame = createSandboxFrame(documentRecord.html, { className: "document-frame player-document", title: "Documento publicado pelo Mestre" });
   stage.append(frame);
   activeLayoutFrame = frame;
   applyLayout(activeLayoutFrame, layoutSettings);
