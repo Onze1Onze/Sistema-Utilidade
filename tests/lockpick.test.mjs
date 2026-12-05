@@ -80,7 +80,7 @@ test("acertos travam cada pino e só destrancam quando todos estão posicionados
   assert.deepEqual(first.lockedPins,[true,false,false]);
   const second = resolvePlayerAttempt(session,first.secret,{
     sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:2,position:0.91,rising:false
-  });
+  }, 1420);
   assert.equal(second.success,true);
   assert.equal(second.lockedCount,2);
   const third = resolvePlayerAttempt(session,second.secret,{
