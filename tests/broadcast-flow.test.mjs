@@ -35,6 +35,15 @@ async function bootBackground({session, secret}) {
       }
     },
     room: { async getMetadata() { return { [META_KEY]: session }; } },
+    party: {
+      async getPlayers() {
+        return [
+          { connectionId: "player-connection-123", role: "PLAYER" },
+          { connectionId: "player-connection-456", role: "PLAYER" },
+          { connectionId: "player-lock-777", role: "PLAYER" }
+        ];
+      }
+    },
     notification: { async show() {} },
     action: { async close() {}, async open() {} }
   };
@@ -120,11 +129,32 @@ test("tentativa incorreta recebe resposta e aparece no mestre sem encerrar o des
   assert.equal(playerReply?.data.requestId,"request-002");
 });
 
+test("conexões que não pertencem a jogadores não podem consumir tentativas", async () => {
+  const session = { status:"active", sessionId:"pin-room-3", game:"pin" };
+  const secret = { game:"pin", code:"2468", finished:false };
+  const { messageHandler, sent } = await bootBackground({session,secret});
+
+  messageHandler({
+    connectionId:"unknown-connection",
+    data:{
+      type:"attempt",
+      requestId:"request-003",
+      sessionId:"pin-room-3",
+      game:"pin",
+      kind:"pin",
+      code:"2468"
+    }
+  });
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(sent.length, 0, "conexão desconhecida não deve receber resultado nem alterar o segredo");
+});
+
 test("o árbitro transmite o pino travado e o progresso ao jogador e ao mestre", async () => {
   const session = {
     status:"active",
     sessionId:"lock-room",
     game:"lock",
+    createdAt:Date.now() - 400,
     publicConfig:{
       pinCount:3,
       picks:4,
@@ -154,8 +184,8 @@ test("o árbitro transmite o pino travado e o progresso ao jogador e ao mestre",
       game:"lock",
       kind:"lock-pin",
       pinIndex:1,
-      position:0.96,
-      rising:true
+      position:0,
+      rising:false
     }
   });
   await new Promise((resolve)=>setTimeout(resolve,25));
