@@ -1,6 +1,6 @@
 {
   "name": "Cortina Cinematográfica",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manifest_version": 1,
   "description": "Oculta e revela objetos do Owlbear com transições sincronizadas, shaders e áudio.",
   "author": "Onze1Onze",

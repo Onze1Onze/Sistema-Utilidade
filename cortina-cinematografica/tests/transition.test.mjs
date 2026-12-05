@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SETTINGS, EFFECTS, sanitizeSettings, createTransition,
-  getTransitionProgress, isTransitionComplete
+  createEffectUniforms, getTransitionProgress, isTransitionComplete
 } from "../transition.js";
 
 test("valores padrão oferecem durações e efeitos independentes", () => {
@@ -45,4 +45,20 @@ test("progresso da animação segue o mesmo relógio compartilhado", () => {
   assert.equal(getTransitionProgress(hide, 5500), 0.5);
   assert.equal(getTransitionProgress(hide, 6000), 0);
   assert.equal(isTransitionComplete(hide, 6000), true);
+});
+
+test("uniforms do shader convertem o relógio e a duração para segundos", () => {
+  const show = createTransition(true, { durationIn: 1250 }, 1500, "show");
+  const hide = createTransition(false, { durationOut: 800 }, 2750, "hide");
+  assert.deepEqual(createEffectUniforms(show, 12), [
+    { name: "startTime", value: 1.5 },
+    { name: "duration", value: 1.25 },
+    { name: "targetVisible", value: 1 },
+    { name: "seed", value: 12 }
+  ]);
+  assert.deepEqual(createEffectUniforms(hide, 9).slice(0, 3), [
+    { name: "startTime", value: 2.75 },
+    { name: "duration", value: 0.8 },
+    { name: "targetVisible", value: 0 }
+  ]);
 });

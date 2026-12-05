@@ -46,6 +46,17 @@ export function createTransition(targetVisible, settings, now = Date.now(), id =
   };
 }
 
+export function createEffectUniforms(transition, seed = 0) {
+  const startedAt = Number(transition && transition.startedAt);
+  const duration = Math.max(1, Number(transition && transition.duration) || 1);
+  return [
+    { name: "startTime", value: Number.isFinite(startedAt) ? startedAt / 1000 : Date.now() / 1000 },
+    { name: "duration", value: duration / 1000 },
+    { name: "targetVisible", value: transition && transition.targetVisible ? 1 : 0 },
+    { name: "seed", value: Number.isFinite(Number(seed)) ? Number(seed) : 0 }
+  ];
+}
+
 export function getTransitionProgress(transition, now = Date.now()) {
   if (!transition || !Number.isFinite(Number(transition.startedAt))) return 1;
   const duration = Math.max(1, Number(transition.duration) || 1);

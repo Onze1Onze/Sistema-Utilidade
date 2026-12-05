@@ -31,7 +31,7 @@ As opções são armazenadas nos metadados da sala e sincronizadas entre os part
 
 A propriedade visible=false faz um item deixar de ser desenhado imediatamente; o modelo de Item do Owlbear não inclui uma propriedade genérica de opacidade. Por isso a extensão não tenta animar o item depois que ele já foi ocultado. Ao esconder, mantém o item visível durante a animação e só grava visible=false quando o tempo termina. Ao revelar, grava visible=true junto com o estado de transição e remove o efeito ao final.
 
-Os efeitos são Effect locais do Owlbear, anexados ao item e executados na camada POST_PROCESS. O shader recebe o conteúdo da cena e aplica o estilo selecionado por participante. Áudio também é reproduzido localmente em cada navegador.
+Os efeitos são Effect locais do Owlbear, anexados ao item e executados na camada POST_PROCESS. O shader recebe o conteúdo da cena e calcula o progresso usando o uniform interno `time` do Owlbear, com início e duração sincronizados pelos metadados. Isso mantém a animação na GPU, sem enviar atualizações por frame pelo SDK. Áudio também é reproduzido localmente em cada navegador.
 
 ## Compatibilidade e limitações
 
