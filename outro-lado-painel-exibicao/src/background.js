@@ -15,6 +15,7 @@ import { acknowledgementKey, createRequestId, isPublishedState, isRequestId } fr
 
 let role = "PLAYER";
 let currentPublication = { ...DEFAULT_PUBLICATION };
+let roomPublicationRevision = 0;
 let transferQueue = Promise.resolve();
 let playerTransfer = null;
 let retryTimer = null;
@@ -44,22 +45,21 @@ function emitLocal(message) {
   }
 }
 
-async function persistPublication(publication) {
-  currentPublication = { ...DEFAULT_PUBLICATION, ...publication };
-  await savePublication(currentPublication);
-  emitLocal({ type: "PUBLICATION_STATE", publication: currentPublication });
-}
-
 async function handleRoomPublication(metadata) {
+  const revision = ++roomPublicationRevision;
   const previousVersion = currentPublication.version;
   const next = currentRoomPublication(metadata);
-  await persistPublication(next);
+  currentPublication = { ...DEFAULT_PUBLICATION, ...next };
+  await savePublication(currentPublication);
+  if (revision !== roomPublicationRevision) return;
+  emitLocal({ type: "PUBLICATION_STATE", publication: currentPublication });
 
   if (role !== "PLAYER") return;
   if (next.status !== "published" || !isPublishedState(next)) {
     clearTimeout(retryTimer);
     retryTimer = null;
     retryVersion = null;
+    retryCount = 0;
     playerTransfer = null;
     if (next.status === "removed" && previousVersion && previousVersion !== next.version) {
       await deleteDocument(previousVersion);
@@ -68,15 +68,23 @@ async function handleRoomPublication(metadata) {
     return;
   }
 
-  const cached = await getDocument(next.version);
+  const requestedVersion = next.version;
+  const cached = await getDocument(requestedVersion);
+  // A delayed IndexedDB read must never restore a document after a newer HIDE,
+  // REMOVE, or publication update has already arrived.
+  if (revision !== roomPublicationRevision
+    || currentPublication.status !== "published"
+    || currentPublication.version !== requestedVersion) return;
   if (cached?.html) {
     clearTimeout(retryTimer);
     retryTimer = null;
     retryVersion = null;
+    retryCount = 0;
+    playerTransfer = null;
     emitLocal({ type: "DOCUMENT_READY", document: cached });
     return;
   }
-  requestCurrentPublication(next.version);
+  requestCurrentPublication(requestedVersion);
 }
 
 function scheduleRetry(version) {
