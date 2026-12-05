@@ -37,7 +37,7 @@ const SHADER = [
   "  }",
   "  return color * mask;",
   "}"
-].join("\\n");
+].join("\n");
 
 const EFFECT_STYLE = { fade: 0, dissolve: 1, scan: 2, glitch: 3, radial: 4 };
 const activeEffects = new Map();
