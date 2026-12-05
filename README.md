@@ -51,3 +51,6 @@ A interface não exige etapa de compilação. O SDK é importado da distribuiç�
 ## Cortina Cinematográfica
 
 Nova extensão independente do repositório. Adiciona os comandos contextuais **Ocultar com efeito** e **Revelar com efeito** para transições visuais/sonoras sincronizadas entre participantes. Instalação e ajustes: [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica) e manifesto `https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json`.
+
+
+Para obter as animações, use exclusivamente os comandos de contexto **Ocultar com efeito** e **Revelar com efeito** da extensão; o comando nativo de ocultar do Owlbear permanece imediato.
