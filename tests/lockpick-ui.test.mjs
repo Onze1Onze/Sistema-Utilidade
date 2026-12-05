@@ -21,8 +21,10 @@ test("a animação e o clique usam a mesma função de movimento por pino", () =
   assert.match(app, /getLockPinMotion\(pin, elapsed\)/);
   assert.match(app, /function getCurrentLockPinMotion\(pinIndex\)/);
   assert.match(app, /kind:"lock-pin"/);
-  assert.match(app, /position:Number\(motion\.position\.toFixed\(3\)\)/);
-  assert.match(app, /rising:motion\.rising/);
+  assert.match(app, /sendAttempt\(\{ kind:"lock-pin", pinIndex \}\)/);
+  assert.doesNotMatch(app, /position:Number\(motion\.position\.toFixed\(3\)\)/);
+  assert.doesNotMatch(app, /rising:motion\.rising/);
+  assert.match(app, /Date\.now\(\) - state\.lockStartedAt/);
 });
 
 test("a faixa visual de acerto é dimensionada pela precisão configurada", () => {
