@@ -56,11 +56,23 @@ async function sendMasterStatus(senderConnectionId, session, requestId, result) 
   }, { destination: "LOCAL" });
 }
 
+async function isPlayerConnection(connectionId) {
+  if (typeof connectionId !== "string") return false;
+  const players = await OBR.party.getPlayers();
+  return players.some((player) =>
+    player.connectionId === connectionId && player.role === "PLAYER"
+  );
+}
+
 async function handleBroadcast(event) {
   if (role !== "GM") return;
   const message = event?.data;
   const senderConnectionId = event?.connectionId;
   if (!message || message.type !== "attempt" || typeof senderConnectionId !== "string") return;
+
+  // Broadcast é visível aos demais clientes da sala. Só conexões reconhecidas
+  // como PLAYER podem consumir tentativas ou gastar recursos do desafio.
+  if (!await isPlayerConnection(senderConnectionId)) return;
 
   const metadata = await OBR.room.getMetadata();
   const session = metadata?.[META_KEY];
