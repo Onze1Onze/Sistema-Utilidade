@@ -5,6 +5,7 @@ import {
 } from "./transition.js";
 
 const AUDIO = { hide: "./assets/audio/whoosh.ogg", reveal: "./assets/audio/reveal.ogg" };
+const ASSET_BASE = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/assets/";
 const SHADER = [
   "uniform shader scene;",
   "uniform mat3 modelView;",
@@ -96,7 +97,7 @@ function animateEffect(itemId, state) {
     state.frame = requestAnimationFrame(tick);
   };
   state.frame = requestAnimationFrame(tick);
-  state.cleanupTimer = window.setTimeout(() => removeEffect(itemId, state), duration + 900);
+  state.cleanupTimer = window.setTimeout(() => removeEffect(itemId, state), duration + 1200);
 }
 
 async function startLocalTransition(item, transition) {
@@ -129,7 +130,8 @@ async function startLocalTransition(item, transition) {
     state.effectId = effect.id;
     playTransitionSound(transition);
     animateEffect(item.id, state);
-  } catch {
+  } catch (error) {
+    console.warn("[Cortina Cinematográfica] Não foi possível criar o efeito local:", error);
     activeEffects.delete(item.id);
   }
 }
@@ -140,13 +142,23 @@ function processSceneItems(items) {
     seen.add(item.id);
     const transition = getTransition(item);
     if (transition && item.visible !== false) {
+      if (role === "GM") scheduleFinalizer(item.id, transition);
       void startLocalTransition(item, transition);
-    } else if (activeEffects.has(item.id)) {
-      void removeEffect(item.id);
+    } else {
+      const finalizer = finalizers.get(item.id);
+      if (finalizer) clearTimeout(finalizer);
+      finalizers.delete(item.id);
+      if (activeEffects.has(item.id)) void removeEffect(item.id);
     }
   }
   for (const id of activeEffects.keys()) {
     if (!seen.has(id)) void removeEffect(id);
+  }
+  for (const [id, timer] of finalizers) {
+    if (!seen.has(id)) {
+      clearTimeout(timer);
+      finalizers.delete(id);
+    }
   }
 }
 
@@ -177,7 +189,7 @@ function scheduleFinalizer(itemId, transition) {
     } catch (error) {
       console.warn("[Cortina Cinematográfica] Falha ao finalizar transição:", error);
     }
-  }, wait + 40);
+  }, wait + 60);
   finalizers.set(itemId, timer);
 }
 
@@ -191,9 +203,7 @@ async function runVisibilityTransition(context) {
     for (const item of items) {
       if (targetVisible) item.visible = true;
       item.metadata = item.metadata || {};
-      const transition = createTransition(targetVisible, settings);
-      item.metadata[TRANSITION_KEY] = transition;
-      scheduleFinalizer(item.id, transition);
+      item.metadata[TRANSITION_KEY] = createTransition(targetVisible, settings);
     }
   });
 }
@@ -203,12 +213,12 @@ function registerContextMenu() {
     id: EXTENSION_ID + "/visibility-menu",
     icons: [
       {
-        icon: "./assets/hide.svg",
+        icon: ASSET_BASE + "hide.svg",
         label: "Ocultar com efeito",
         filter: { every: [{ key: "visible", value: true }] }
       },
       {
-        icon: "./assets/show.svg",
+        icon: ASSET_BASE + "show.svg",
         label: "Revelar com efeito"
       }
     ],
@@ -222,6 +232,15 @@ async function boot() {
   if (role === "GM") registerContextMenu();
   OBR.scene.items.onChange(processSceneItems);
   processSceneItems(await OBR.scene.items.getItems());
+  OBR.scene.onReadyChange(async (ready) => {
+    if (ready) {
+      try { processSceneItems(await OBR.scene.items.getItems()); } catch { /* a cena ainda está sincronizando */ }
+    } else {
+      for (const id of [...activeEffects.keys()]) await removeEffect(id);
+      for (const timer of finalizers.values()) clearTimeout(timer);
+      finalizers.clear();
+    }
+  });
 }
 
 OBR.onReady(() => {

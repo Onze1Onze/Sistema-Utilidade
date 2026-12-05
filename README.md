@@ -46,3 +46,8 @@ A lógica de validação está em `game-logic.js`. Execute com Node.js 20 ou sup
 A suíte cobre geração de matrizes, movimento suave e faixa de acerto dos pinos nos dois sentidos, margem de gazuas por dificuldade, quebra de gazuas, conclusão de fechaduras, validação das três modalidades, handshake do SDK, arbitragem de tentativas, entrega de resposta ao jogador e atualização visual do mestre. O GitHub Actions executa os testes em cada push e pull request.
 
 A interface não exige etapa de compilação. O SDK é importado da distribuição ESM do jsDelivr; os arquivos da extensão são estáticos.
+
+
+## Cortina Cinematográfica
+
+Nova extensão independente do repositório. Adiciona os comandos contextuais **Ocultar com efeito** e **Revelar com efeito** para transições visuais/sonoras sincronizadas entre participantes. Instalação e ajustes: [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica) e manifesto `https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json`.
