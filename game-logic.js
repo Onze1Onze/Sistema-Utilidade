@@ -177,7 +177,7 @@ export function getLockPinMotion(pin, elapsedMs) {
   };
 }
 
-export function resolvePlayerAttempt(session, secret, message) {
+export function resolvePlayerAttempt(session, secret, message, receivedAt = Date.now()) {
   if (!session || session.status !== "active" || !message
     || session.sessionId !== message.sessionId
     || session.game !== message.game
@@ -206,8 +206,7 @@ export function resolvePlayerAttempt(session, secret, message) {
       || !Number.isInteger(nextSecret.picksLeft) || nextSecret.picksLeft < 1
       || !Number.isFinite(nextSecret.hitThreshold) || nextSecret.hitThreshold < 0.60 || nextSecret.hitThreshold > 0.85
       || !Number.isInteger(message.pinIndex) || message.pinIndex < 0 || message.pinIndex >= nextSecret.pins.length
-      || !Number.isFinite(message.position) || message.position < 0 || message.position > 1
-      || typeof message.rising !== "boolean") return null;
+      || !Number.isFinite(session.createdAt) || !Number.isFinite(receivedAt) || receivedAt < session.createdAt) return null;
 
     if (!Array.isArray(nextSecret.lockedPins) || nextSecret.lockedPins.length !== nextSecret.pins.length) {
       nextSecret.lockedPins = Array.from({ length: nextSecret.pins.length }, () => false);
@@ -224,9 +223,12 @@ export function resolvePlayerAttempt(session, secret, message) {
       };
     }
 
-    // A faixa de acerto vale na subida e na descida. A animação suave desacelera
-    // no topo, então o jogador tem uma janela legível em vez de um único instante.
-    success = message.position >= nextSecret.hitThreshold;
+    // O Mestre calcula a posição pelo relógio da sessão. Nunca confie em position
+    // ou rising enviados pelo navegador do jogador: ambos podem ser falsificados.
+    // createdAt é definido pelo Mestre ao publicar o desafio e é compartilhado
+    // com todos os participantes para manter a mesma fase de animação.
+    const motion = getLockPinMotion(nextSecret.pins[message.pinIndex], receivedAt - session.createdAt);
+    success = motion.position >= nextSecret.hitThreshold;
     if (success) {
       nextSecret.lockedPins[message.pinIndex] = true;
       lockedCount = nextSecret.lockedPins.filter(Boolean).length;
