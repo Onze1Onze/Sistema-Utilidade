@@ -1,0 +1,16 @@
+{
+  "name": "Cortina Cinematográfica",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Oculta e revela objetos do Owlbear com transições sincronizadas, shaders e áudio.",
+  "author": "Onze1Onze",
+  "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg",
+  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/background.html",
+  "action": {
+    "title": "Cortina Cinematográfica",
+    "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg",
+    "popover": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/index.html",
+    "width": 410,
+    "height": 690
+  }
+}
