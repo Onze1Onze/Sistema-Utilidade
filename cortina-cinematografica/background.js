@@ -1,7 +1,7 @@
 import OBR, { buildEffect } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 import {
   EXTENSION_ID, SETTINGS_KEY, TRANSITION_KEY, DEFAULT_SETTINGS,
-  sanitizeSettings, createTransition, getTransitionProgress
+  sanitizeSettings, createTransition, createEffectUniforms
 } from "./transition.js";
 
 const AUDIO = { hide: "./assets/audio/whoosh.ogg", reveal: "./assets/audio/reveal.ogg" };
@@ -10,13 +10,18 @@ const SHADER = [
   "uniform shader scene;",
   "uniform mat3 modelView;",
   "uniform vec2 size;",
-  "uniform float progress;",
+  "uniform float time;",
+  "uniform float startTime;",
+  "uniform float duration;",
+  "uniform float targetVisible;",
   "uniform float style;",
   "uniform float seed;",
   "half4 main(float2 coord) {",
   "  vec2 uv = (vec3(coord, 1.0) * modelView).xy;",
   "  half4 color = scene.eval(uv);",
   "  vec2 p = coord / size;",
+  "  float elapsed = clamp((time - startTime) / max(duration, 0.001), 0.0, 1.0);",
+  "  float progress = mix(1.0 - elapsed, elapsed, targetVisible);",
   "  float mask = progress;",
   "  if (style > 0.5 && style < 1.5) {",
   "    float n = fract(sin(dot(floor(coord / 4.0), vec2(12.9898, 78.233)) + seed) * 43758.5453);",
@@ -32,10 +37,12 @@ const SHADER = [
   "  } else if (style > 3.5) {",
   "    float aspect = size.x / max(size.y, 1.0);",
   "    float dist = length((p - vec2(0.5)) * vec2(aspect, 1.0));",
-  "    float edge = progress * 0.78 - 0.035;",
-  "    mask = 1.0 - smoothstep(edge - 0.045, edge + 0.045, dist);",
+  "    float maxDist = 0.5 * length(vec2(aspect, 1.0));",
+  "    float normalizedDist = dist / max(maxDist, 0.001);",
+  "    float edge = progress * 1.08 - 0.04;",
+  "    mask = 1.0 - smoothstep(edge - 0.045, edge + 0.045, normalizedDist);",
   "  }",
-  "  return color * mask;",
+  "  return color * clamp(mask, 0.0, 1.0);",
   "}"
 ].join("\n");
 
@@ -66,38 +73,10 @@ async function removeEffect(itemId, expectedState = null) {
   if (!state || (expectedState && state !== expectedState)) return;
   activeEffects.delete(itemId);
   state.cancelled = true;
-  if (state.frame !== null) cancelAnimationFrame(state.frame);
   clearTimeout(state.cleanupTimer);
   if (state.effectId) {
     try { await OBR.scene.local.deleteItems([state.effectId]); } catch { /* já removido */ }
   }
-}
-
-async function updateEffectProgress(effectId, progress) {
-  await OBR.scene.local.updateItems([effectId], (items) => {
-    for (const item of items) {
-      if (!Array.isArray(item.uniforms)) continue;
-      item.uniforms = item.uniforms.map((uniform) =>
-        uniform.name === "progress" ? { ...uniform, value: progress } : uniform
-      );
-    }
-  });
-}
-
-function animateEffect(itemId, state) {
-  const duration = Math.max(1, Number(state.transition.duration) || 1);
-  const tick = async () => {
-    if (state.cancelled || activeEffects.get(itemId) !== state || !state.effectId) return;
-    const progress = getTransitionProgress(state.transition, Date.now());
-    try { await updateEffectProgress(state.effectId, progress); } catch { return; }
-    if (progress >= 1 || (progress <= 0 && !state.transition.targetVisible)) {
-      state.frame = null;
-      return;
-    }
-    state.frame = requestAnimationFrame(tick);
-  };
-  state.frame = requestAnimationFrame(tick);
-  state.cleanupTimer = window.setTimeout(() => removeEffect(itemId, state), duration + 1200);
 }
 
 async function startLocalTransition(item, transition) {
@@ -105,16 +84,15 @@ async function startLocalTransition(item, transition) {
   if (previous && previous.transition.id === transition.id) return;
   if (previous) await removeEffect(item.id, previous);
 
-  const state = { transition, effectId: null, frame: null, cleanupTimer: null, cancelled: false };
+  const state = { transition, effectId: null, cleanupTimer: null, cancelled: false };
   activeEffects.set(item.id, state);
   const effect = buildEffect()
     .effectType("ATTACHMENT")
     .attachedTo(item.id)
     .sksl(SHADER)
     .uniforms([
-      { name: "progress", value: getTransitionProgress(transition, Date.now()) },
-      { name: "style", value: EFFECT_STYLE[transition.effect] ?? 0 },
-      { name: "seed", value: Math.random() * 1000 }
+      ...createEffectUniforms(transition, Math.random() * 1000),
+      { name: "style", value: EFFECT_STYLE[transition.effect] ?? 0 }
     ])
     .locked(true)
     .disableHit(true)
@@ -129,7 +107,13 @@ async function startLocalTransition(item, transition) {
     }
     state.effectId = effect.id;
     playTransitionSound(transition);
-    animateEffect(item.id, state);
+    // O shader usa o uniform interno "time" do Owlbear e avança na GPU.
+    // Assim não há chamadas updateItems a cada frame nem dependência de RAF.
+    const duration = Math.max(1, Number(transition.duration) || 1);
+    state.cleanupTimer = window.setTimeout(
+      () => { void removeEffect(item.id, state); },
+      duration + 1200
+    );
   } catch (error) {
     console.warn("[Cortina Cinematográfica] Não foi possível criar o efeito local:", error);
     activeEffects.delete(item.id);
@@ -151,7 +135,7 @@ function processSceneItems(items) {
       if (activeEffects.has(item.id)) void removeEffect(item.id);
     }
   }
-  for (const id of activeEffects.keys()) {
+  for (const id of [...activeEffects.keys()]) {
     if (!seen.has(id)) void removeEffect(id);
   }
   for (const [id, timer] of finalizers) {
