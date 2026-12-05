@@ -88,7 +88,7 @@ test("normaliza o PIN e limita valores numéricos", () => {
 });
 
 test("clique fora da janela ou durante a descida quebra uma gazua", () => {
-  const session = { status:"active", sessionId:"lock-1", game:"lock" };
+  const session = { status:"active", sessionId:"lock-1", game:"lock", createdAt:1000 };
   const secret = {
     game:"lock",
     pins:[{cycleDurationMs:1000,phaseOffsetMs:0},{cycleDurationMs:1350,phaseOffsetMs:200},{cycleDurationMs:1650,phaseOffsetMs:600}],
@@ -98,8 +98,8 @@ test("clique fora da janela ou durante a descida quebra uma gazua", () => {
     finished:false
   };
   const early = resolvePlayerAttempt(session,secret,{
-    sessionId:"lock-1",game:"lock",kind:"lock-pin",pinIndex:0,position:0.68,rising:true
-  });
+    sessionId:"lock-1",game:"lock",kind:"lock-pin",pinIndex:0,position:1,rising:true
+  }, 1100);
   assert.equal(early.success,false);
   assert.equal(early.remaining,1);
   assert.equal(early.secret.picksLeft,1);
@@ -107,8 +107,8 @@ test("clique fora da janela ou durante a descida quebra uma gazua", () => {
   assert.equal(early.finished,false);
 
   const descending = resolvePlayerAttempt(session,early.secret,{
-    sessionId:"lock-1",game:"lock",kind:"lock-pin",pinIndex:1,position:0.74,rising:false
-  });
+    sessionId:"lock-1",game:"lock",kind:"lock-pin",pinIndex:1,position:1,rising:true
+  }, 1900);
   assert.equal(descending.success,false);
   assert.equal(descending.remaining,0);
   assert.equal(descending.finished,true);
@@ -116,44 +116,44 @@ test("clique fora da janela ou durante a descida quebra uma gazua", () => {
   assert.equal(secret.picksLeft,2,"a validação não deve mutar o segredo original");
 });
 test("acertos travam cada pino e só destrancam quando todos estão posicionados", () => {
-  const session = { status:"active", sessionId:"lock-2", game:"lock" };
+  const session = { status:"active", sessionId:"lock-2", game:"lock", createdAt:1000 };
   const secret = {
     game:"lock",
-    pins:[{cycleDurationMs:1000,phaseOffsetMs:0},{cycleDurationMs:1200,phaseOffsetMs:250},{cycleDurationMs:1500,phaseOffsetMs:600}],
+    pins:[{cycleDurationMs:1000,phaseOffsetMs:0},{cycleDurationMs:1200,phaseOffsetMs:100},{cycleDurationMs:1500,phaseOffsetMs:500}],
     hitThreshold:0.78,
     picksLeft:4,
     lockedPins:[false,false,false],
     finished:false
   };
   const first = resolvePlayerAttempt(session,secret,{
-    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:0,position:0.94,rising:true
-  });
+    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:0,position:0,rising:false
+  }, 1400);
   assert.equal(first.success,true);
   assert.equal(first.lockedCount,1);
   assert.equal(first.finished,false);
   assert.deepEqual(first.lockedPins,[true,false,false]);
   const second = resolvePlayerAttempt(session,first.secret,{
-    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:2,position:0.91,rising:true
-  });
+    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:2,position:0,rising:false
+  }, 1420);
   assert.equal(second.success,true);
   assert.equal(second.lockedCount,2);
   const third = resolvePlayerAttempt(session,second.secret,{
-    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:1,position:0.99,rising:false
-  });
+    sessionId:"lock-2",game:"lock",kind:"lock-pin",pinIndex:1,position:0,rising:false
+  }, 1450);
   assert.equal(third.success,true);
   assert.equal(third.finished,true);
   assert.match(third.responseText,/Fechadura destrancada/);
   assert.deepEqual(third.lockedPins,[true,true,true]);
 });
 test("um pino já travado não consome outra gazua", () => {
-  const session = { status:"active", sessionId:"lock-3", game:"lock" };
+  const session = { status:"active", sessionId:"lock-3", game:"lock", createdAt:1000 };
   const secret = {
     game:"lock",pins:[{cycleDurationMs:1000,phaseOffsetMs:0},{cycleDurationMs:1000,phaseOffsetMs:0},{cycleDurationMs:1000,phaseOffsetMs:0}],
     hitThreshold:0.78,picksLeft:3,lockedPins:[true,false,false],finished:false
   };
   const result = resolvePlayerAttempt(session,secret,{
-    sessionId:"lock-3",game:"lock",kind:"lock-pin",pinIndex:0,position:0.99,rising:true
-  });
+    sessionId:"lock-3",game:"lock",kind:"lock-pin",pinIndex:0,position:0,rising:false
+  }, 1500);
   assert.equal(result.success,false);
   assert.equal(result.remaining,3);
   assert.match(result.responseText,/já está travado/i);
