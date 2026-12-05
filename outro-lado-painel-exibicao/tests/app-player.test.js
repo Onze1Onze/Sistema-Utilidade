@@ -43,3 +43,27 @@ test("o iframe do Jogador usa a mesma camada de enquadramento da prévia", () =>
   assert.match(source, /className: "document-frame player-document"/);
   assert.match(source, /applyLayout\(activeLayoutFrame, layoutSettings\)/);
 });
+
+
+test("leituras antigas do IndexedDB não ressuscitam publicação após ocultar ou substituir", () => {
+  assert.match(source, /let playerPublicationRevision = 0/);
+  assert.match(source, /const revision = \+\+playerPublicationRevision/);
+  assert.match(source, /revision !== playerPublicationRevision/);
+  assert.match(source, /publication\.status !== "published"/);
+  assert.match(source, /publication\.version !== requestedVersion/);
+});
+
+test("DOCUMENT_READY só é exibido quando corresponde à publicação ativa", () => {
+  const start = source.indexOf("function showPlayerDocument(documentRecord) {");
+  const end = source.indexOf("\nasync function refreshPlayerFromRoom", start);
+  assert.notEqual(start, -1);
+  assert.ok(end > start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /publication\.status !== "published"/);
+  assert.match(handler, /publication\.version !== documentRecord\.version/);
+});
+
+test("a restauração do rascunho do Mestre não sobrescreve uma seleção mais recente", () => {
+  assert.match(source, /let adminPublicationRevision = 0/);
+  assert.match(source, /revision !== adminPublicationRevision \|\| draft/);
+});

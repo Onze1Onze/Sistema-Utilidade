@@ -17,6 +17,8 @@ let currentViewerVersion = null;
 let layoutSettings = { ...DEFAULT_LAYOUT };
 let layoutScope = "gm";
 let activeLayoutFrame = null;
+let playerPublicationRevision = 0;
+let adminPublicationRevision = 0;
 
 function replayBufferedOwlbearReady() {
   if (OBR.isReady) return;
@@ -319,6 +321,8 @@ function clearPlayerDocument() {
 
 function showPlayerDocument(documentRecord) {
   if (role !== "PLAYER" || !documentRecord?.html || !documentRecord.version) return;
+  // Ignora snapshots atrasados: só a versão ainda publicada pode entrar na tela.
+  if (publication.status !== "published" || publication.version !== documentRecord.version) return;
   if (currentViewerVersion === documentRecord.version) return;
   const stage = root.querySelector("#player-stage");
   if (!stage) return;
@@ -331,27 +335,37 @@ function showPlayerDocument(documentRecord) {
 }
 
 async function refreshPlayerFromRoom(metadata) {
+  const revision = ++playerPublicationRevision;
   publication = getPublication(metadata);
   if (publication.status !== "published" || !publication.version) {
     clearPlayerDocument();
     return;
   }
-  const cached = await getDocument(publication.version);
+  const requestedVersion = publication.version;
+  const cached = await getDocument(requestedVersion);
+  // IndexedDB é assíncrono: uma leitura antiga pode terminar depois de um HIDE,
+  // REMOVE ou de uma nova publicação. Nunca ressuscite conteúdo obsoleto.
+  if (revision !== playerPublicationRevision
+    || publication.status !== "published"
+    || publication.version !== requestedVersion) return;
   if (cached?.html) showPlayerDocument(cached);
   // Uma versão nova só substitui a tela anterior depois que a transferência foi validada.
   // Se ela falhar, o último HTML íntegro continua visível.
 }
 
 async function refreshAdminFromRoom(metadata) {
+  const revision = ++adminPublicationRevision;
   publication = getPublication(metadata);
   updatePublicationControls();
   if (!draft && publication.version) {
-    const current = await getDocument(publication.version);
-    if (current?.html) {
-      draft = { ...current };
-      updateFileInformation();
-      renderPreview(draft.html);
-    }
+    const requestedVersion = publication.version;
+    const current = await getDocument(requestedVersion);
+    // Não sobrescreva um rascunho escolhido pelo Mestre enquanto a leitura aguarda.
+    if (revision !== adminPublicationRevision || draft
+      || publication.version !== requestedVersion || !current?.html) return;
+    draft = { ...current };
+    updateFileInformation();
+    renderPreview(draft.html);
   }
 }
 

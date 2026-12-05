@@ -204,3 +204,12 @@ test("substituição, ocultação e remoção propagam o estado sem publicar HTM
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(await playerStorage.getDocument(b.version), null, "remover apaga a cópia local da versão ativa");
 });
+
+
+test("ocultar ou remover invalida transferências pendentes e leituras antigas da publicação", () => {
+  assert.match(source, /let roomPublicationRevision = 0/);
+  assert.match(source, /const revision = \+\+roomPublicationRevision/);
+  assert.match(source, /revision !== roomPublicationRevision/);
+  assert.match(source, /retryCount = 0;\s*playerTransfer = null/);
+  assert.match(source, /currentPublication\.version !== requestedVersion/);
+});
