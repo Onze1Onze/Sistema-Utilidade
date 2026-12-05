@@ -95,7 +95,9 @@ function resetPlayerSessionState(session) {
   state.lockedPins = session?.game === "lock"
     ? Array.from({ length: session.publicConfig.pinCount }, () => false)
     : [];
-  state.lockStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  // Usa o instante de publicação do Mestre para manter a animação na mesma fase
+  // em todas as conexões e também depois de reabrir o popover.
+  state.lockStartedAt = Number.isFinite(session?.createdAt) ? session.createdAt : Date.now();
 }
 function acceptSession(session) {
   if (JSON.stringify(session) === JSON.stringify(state.session)) return;
@@ -138,7 +140,7 @@ function startLockAnimation() {
       return;
     }
     const pins = state.session.publicConfig.pins || [];
-    const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - state.lockStartedAt;
+    const elapsed = Date.now() - state.lockStartedAt;
     root.querySelectorAll(".lock-pin[data-pin-index]").forEach((button) => {
       const index = Number(button.dataset.pinIndex);
       const pin = pins[index];
@@ -159,8 +161,7 @@ function startLockAnimation() {
 function getCurrentLockPinMotion(pinIndex) {
   const pin = state.session?.publicConfig?.pins?.[pinIndex];
   if (!pin) return { position: 0, rising: false };
-  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-  return getLockPinMotion(pin, now - state.lockStartedAt);
+  return getLockPinMotion(pin, Date.now() - state.lockStartedAt);
 }
 function playerShell(content) {
   return '<section class="frame player-frame"><header class="top"><span class="mark"></span><span>TERMINAL DE ACESSO</span><span class="lights">▰ ▰ ▰ ▰</span></header><main class="player-content"><div class="content-inner">' + noticeMarkup() + content + '</div></main><footer>ESC  Fechar</footer></section>';
@@ -320,12 +321,8 @@ root.addEventListener("click", async (event) => {
     const pinIndex = Number(button.dataset.pinIndex);
     if (!Number.isInteger(pinIndex) || state.lockedPins[pinIndex] || state.waiting || state.result?.finished) return;
     const motion = getCurrentLockPinMotion(pinIndex);
-    sendAttempt({
-      kind:"lock-pin",
-      pinIndex,
-      position:Number(motion.position.toFixed(3)),
-      rising:motion.rising
-    });
+    // Envia somente o pino escolhido. A posição é recalculada no processo do Mestre.
+    sendAttempt({ kind:"lock-pin", pinIndex });
     return;
   }
   if (action === "reset") { state.path=[]; render(); }
