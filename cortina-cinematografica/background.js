@@ -178,7 +178,7 @@ function scheduleFinalizer(itemId, transition) {
   const timer = window.setTimeout(async () => {
     finalizers.delete(itemId);
     try {
-      await OBR.scene.items.updateItems([itemId], (items) => {
+      await OBR.scene.items.updateItems((item) => item.id === itemId, (items) => {
         for (const item of items) {
           const current = getTransition(item);
           if (!current || current.id !== transition.id) continue;
@@ -197,9 +197,7 @@ async function runVisibilityTransition(context) {
   if (role !== "GM" || !context.items || context.items.length === 0) return;
   const settings = await readSettings();
   const targetVisible = !context.items.every((item) => item.visible !== false);
-  const selected = context.items.map((item) => item.id);
-
-  await OBR.scene.items.updateItems(selected, (items) => {
+  await OBR.scene.items.updateItems(context.items, (items) => {
     for (const item of items) {
       if (targetVisible) item.visible = true;
       item.metadata = item.metadata || {};
