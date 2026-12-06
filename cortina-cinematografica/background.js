@@ -22,12 +22,9 @@ function getTransition(item) {
 
   // Compatibilidade com metadados criados pela versão anterior.
   if (!transition.phase && transition.startedAt != null) {
-    return {
-      ...transition,
-      phase: "running",
-      createdAt: transition.createdAt ?? transition.startedAt,
-      duration: FADE_DURATION
-    };
+    transition.phase = "running";
+    transition.createdAt = transition.createdAt ?? transition.startedAt;
+    transition.duration = FADE_DURATION;
   }
 
   return transition;
@@ -183,7 +180,9 @@ async function createLocalFade(item, transition) {
   }
 
   const opacity = initialOpacity(state.transition);
-  const visible = initialVisibility(state.transition);
+  // Sem canvas/CORS, mostramos uma cópia intacta para evitar que o item
+  // desapareça enquanto a sala aplica a troca de visibilidade.
+  const visible = state.fallback ? true : initialVisibility(state.transition);
   const imageContent = state.fallback
     ? cloneJson(item.image)
     : {
@@ -193,9 +192,8 @@ async function createLocalFade(item, transition) {
         height: state.bitmap.height
       };
 
-  const clone = buildLocalImage(item, imageContent, state.fallback ? 1 : opacity, visible);
-
   try {
+    const clone = buildLocalImage(item, imageContent, state.fallback ? 1 : opacity, visible);
     await OBR.scene.local.addItems([clone]);
     if (state.cancelled || activeFades.get(item.id) !== state) {
       await OBR.scene.local.deleteItems([clone.id]).catch(() => {});
@@ -461,6 +459,10 @@ async function toggleSelectedVisibility(context) {
   await OBR.scene.items.updateItems(context.items, (items) => {
     for (const item of items) {
       if (item.type === "IMAGE" && item.image?.url) {
+        // Ao revelar uma seleção mista, imagens que já estavam visíveis
+        // permanecem intactas; somente as ocultas recebem fade-in.
+        if (targetVisible && item.visible !== false) continue;
+
         item.metadata = item.metadata || {};
         item.metadata[TRANSITION_KEY] = createTransition(targetVisible);
       } else {
