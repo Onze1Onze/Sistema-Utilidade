@@ -1,16 +1,16 @@
 import OBR, { buildEffect } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 import {
-  EXTENSION_ID, SETTINGS_KEY, TRANSITION_KEY, DEFAULT_SETTINGS,
-  sanitizeSettings, createTransition, createEffectUniforms
+  EXTENSION_ID,
+  TRANSITION_KEY,
+  FADE_DURATION,
+  createTransition,
+  createEffectUniforms
 } from "./transition.js";
 
-const AUDIO = { hide: "./assets/audio/whoosh.ogg", reveal: "./assets/audio/reveal.ogg" };
-const ASSET_BASE = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/assets/";
+const ICON_URL = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg";
 
-// Fade linear puro. O shader não possui dissolução, ruído, varredura ou easing.
-// SRC é obrigatório: o padrão do EffectBuilder é SRC_OVER; como o shader lê a
-// própria cena, SRC_OVER mistura a amostra sem remover a imagem original.
-const SHADER = [
+// Um único fade linear. O código do shader fica aqui, sem arquivos ou efeitos externos.
+const FADE_SHADER = [
   "uniform shader scene;",
   "uniform mat3 modelView;",
   "uniform float time;",
@@ -19,10 +19,10 @@ const SHADER = [
   "uniform float targetVisible;",
   "half4 main(float2 coord) {",
   "  vec2 uv = (vec3(coord, 1.0) * modelView).xy;",
-  "  half4 color = scene.eval(uv);",
+  "  half4 source = scene.eval(uv);",
   "  float elapsed = clamp((time - startTime) / max(duration, 0.001), 0.0, 1.0);",
-  "  float opacity = mix(1.0 - elapsed, elapsed, targetVisible);",
-  "  return color * opacity;",
+  "  float opacity = targetVisible > 0.5 ? elapsed : 1.0 - elapsed;",
+  "  return source * opacity;",
   "}"
 ].join("\n");
 
@@ -31,45 +31,43 @@ const finalizers = new Map();
 let role = "PLAYER";
 
 function getTransition(item) {
-  return item && item.metadata ? item.metadata[TRANSITION_KEY] : null;
-}
-
-function playTransitionSound(transition) {
-  if (!transition.soundEnabled || !transition.sound || !AUDIO[transition.sound]) return;
-  try {
-    const audio = new Audio(new URL(AUDIO[transition.sound], window.location.href).href);
-    audio.preload = "auto";
-    audio.volume = Math.max(0, Math.min(1, Number(transition.volume) || 0));
-    const playback = audio.play();
-    if (playback && typeof playback.catch === "function") playback.catch(() => {});
-  } catch {
-    // O navegador pode bloquear áudio iniciado por um evento remoto.
-  }
+  return item?.metadata?.[TRANSITION_KEY] ?? null;
 }
 
 async function removeEffect(itemId, expectedState = null) {
   const state = activeEffects.get(itemId);
   if (!state || (expectedState && state !== expectedState)) return;
+
   activeEffects.delete(itemId);
   state.cancelled = true;
   clearTimeout(state.cleanupTimer);
+
   if (state.effectId) {
-    try { await OBR.scene.local.deleteItems([state.effectId]); } catch { /* já removido */ }
+    try {
+      await OBR.scene.local.deleteItems([state.effectId]);
+    } catch {
+      // O efeito pode já ter sido removido junto com a cena.
+    }
   }
 }
 
-async function startLocalTransition(item, transition) {
+async function startLocalFade(item, transition) {
   const previous = activeEffects.get(item.id);
-  if (previous && previous.transition.id === transition.id) return;
+  if (previous?.transition.id === transition.id) return;
   if (previous) await removeEffect(item.id, previous);
 
-  const state = { transition, effectId: null, cleanupTimer: null, cancelled: false };
+  const state = {
+    transition,
+    effectId: null,
+    cleanupTimer: null,
+    cancelled: false
+  };
   activeEffects.set(item.id, state);
 
   const effect = buildEffect()
     .effectType("ATTACHMENT")
     .attachedTo(item.id)
-    .sksl(SHADER)
+    .sksl(FADE_SHADER)
     .uniforms(createEffectUniforms(transition))
     .blendMode("SRC")
     .locked(true)
@@ -79,132 +77,152 @@ async function startLocalTransition(item, transition) {
 
   try {
     await OBR.scene.local.addItems([effect]);
+
     if (state.cancelled || activeEffects.get(item.id) !== state) {
-      try { await OBR.scene.local.deleteItems([effect.id]); } catch { /* já removido */ }
+      try {
+        await OBR.scene.local.deleteItems([effect.id]);
+      } catch {
+        // O efeito já não existe.
+      }
       return;
     }
-    state.effectId = effect.id;
-    playTransitionSound(transition);
 
-    const duration = Math.max(1, Number(transition.duration) || 1);
+    state.effectId = effect.id;
     state.cleanupTimer = window.setTimeout(
       () => { void removeEffect(item.id, state); },
-      duration + 1200
+      FADE_DURATION + 250
     );
   } catch (error) {
-    console.warn("[Cortina Cinematográfica] Não foi possível criar o fade local:", error);
+    console.error("[Cortina Cinematográfica] Falha ao criar fade local:", error);
     activeEffects.delete(item.id);
   }
 }
 
+function scheduleVisibilityFinalizer(itemId, transition) {
+  const previousTimer = finalizers.get(itemId);
+  if (previousTimer) clearTimeout(previousTimer);
+
+  const elapsed = Date.now() - Number(transition.startedAt);
+  const remaining = Math.max(0, FADE_DURATION - elapsed);
+
+  const timer = window.setTimeout(async () => {
+    finalizers.delete(itemId);
+
+    try {
+      await OBR.scene.items.updateItems(
+        (item) => item.id === itemId,
+        (items) => {
+          for (const item of items) {
+            const current = getTransition(item);
+            if (!current || current.id !== transition.id) continue;
+
+            item.visible = transition.targetVisible;
+            item.metadata = item.metadata || {};
+            delete item.metadata[TRANSITION_KEY];
+          }
+        }
+      );
+    } catch (error) {
+      console.error("[Cortina Cinematográfica] Falha ao concluir visibilidade:", error);
+    }
+  }, remaining + 40);
+
+  finalizers.set(itemId, timer);
+}
+
 function processSceneItems(items) {
-  const seen = new Set();
+  const presentIds = new Set();
+
   for (const item of items) {
-    seen.add(item.id);
+    presentIds.add(item.id);
     const transition = getTransition(item);
+
     if (transition && item.visible !== false) {
-      if (role === "GM") scheduleFinalizer(item.id, transition);
-      void startLocalTransition(item, transition);
+      if (role === "GM") scheduleVisibilityFinalizer(item.id, transition);
+      void startLocalFade(item, transition);
     } else {
-      const finalizer = finalizers.get(item.id);
-      if (finalizer) clearTimeout(finalizer);
+      const timer = finalizers.get(item.id);
+      if (timer) clearTimeout(timer);
       finalizers.delete(item.id);
+
       if (activeEffects.has(item.id)) void removeEffect(item.id);
     }
   }
 
-  for (const id of [...activeEffects.keys()]) {
-    if (!seen.has(id)) void removeEffect(id);
+  for (const itemId of [...activeEffects.keys()]) {
+    if (!presentIds.has(itemId)) void removeEffect(itemId);
   }
-  for (const [id, timer] of finalizers) {
-    if (!seen.has(id)) {
+
+  for (const [itemId, timer] of finalizers) {
+    if (!presentIds.has(itemId)) {
       clearTimeout(timer);
-      finalizers.delete(id);
+      finalizers.delete(itemId);
     }
   }
 }
 
-async function readSettings() {
-  try {
-    const metadata = await OBR.room.getMetadata();
-    return sanitizeSettings(metadata[SETTINGS_KEY] || DEFAULT_SETTINGS);
-  } catch {
-    return sanitizeSettings(DEFAULT_SETTINGS);
-  }
-}
+async function toggleSelectedVisibility(context) {
+  if (role !== "GM" || !Array.isArray(context.items) || context.items.length === 0) return;
 
-function scheduleFinalizer(itemId, transition) {
-  const oldTimer = finalizers.get(itemId);
-  if (oldTimer) clearTimeout(oldTimer);
-  const wait = Math.max(0, Number(transition.duration) - (Date.now() - Number(transition.startedAt)));
-  const timer = window.setTimeout(async () => {
-    finalizers.delete(itemId);
-    try {
-      await OBR.scene.items.updateItems((item) => item.id === itemId, (items) => {
-        for (const item of items) {
-          const current = getTransition(item);
-          if (!current || current.id !== transition.id) continue;
-          item.visible = transition.targetVisible;
-          delete item.metadata[TRANSITION_KEY];
-        }
-      });
-    } catch (error) {
-      console.warn("[Cortina Cinematográfica] Falha ao finalizar fade:", error);
-    }
-  }, wait + 60);
-  finalizers.set(itemId, timer);
-}
-
-async function runVisibilityTransition(context) {
-  if (role !== "GM" || !context.items || context.items.length === 0) return;
-  const settings = await readSettings();
+  // Se todos estão visíveis, oculta. Se algum está oculto, revela a seleção inteira.
   const targetVisible = !context.items.every((item) => item.visible !== false);
 
   await OBR.scene.items.updateItems(context.items, (items) => {
     for (const item of items) {
+      // Para revelar, primeiro torna o item renderizável; para ocultar, só muda
+      // visible no final do fade. A transição compartilhada sincroniza os clientes.
       if (targetVisible) item.visible = true;
+
       item.metadata = item.metadata || {};
-      item.metadata[TRANSITION_KEY] = createTransition(targetVisible, settings);
+      item.metadata[TRANSITION_KEY] = createTransition(targetVisible);
     }
   });
 }
 
 function registerContextMenu() {
   OBR.contextMenu.create({
-    id: EXTENSION_ID + "/visibility-menu",
+    id: EXTENSION_ID + "/toggle-visibility",
     icons: [
       {
-        icon: ASSET_BASE + "hide.svg",
-        label: "Ocultar com fade",
-        filter: { every: [{ key: "visible", value: true }] }
-      },
-      {
-        icon: ASSET_BASE + "show.svg",
-        label: "Revelar com fade"
+        icon: ICON_URL,
+        label: "Alternar visibilidade com fade"
       }
     ],
-    onClick(context) { void runVisibilityTransition(context); }
+    onClick(context) {
+      void toggleSelectedVisibility(context);
+    }
   });
 }
 
 async function boot() {
   if (!OBR.isAvailable) return;
+
   role = await OBR.player.getRole();
   if (role === "GM") registerContextMenu();
+
   OBR.scene.items.onChange(processSceneItems);
   processSceneItems(await OBR.scene.items.getItems());
 
   OBR.scene.onReadyChange(async (ready) => {
     if (ready) {
-      try { processSceneItems(await OBR.scene.items.getItems()); } catch { /* cena ainda sincronizando */ }
-    } else {
-      for (const id of [...activeEffects.keys()]) await removeEffect(id);
-      for (const timer of finalizers.values()) clearTimeout(timer);
-      finalizers.clear();
+      try {
+        processSceneItems(await OBR.scene.items.getItems());
+      } catch {
+        // A cena ainda pode estar sincronizando.
+      }
+      return;
     }
+
+    for (const itemId of [...activeEffects.keys()]) {
+      await removeEffect(itemId);
+    }
+    for (const timer of finalizers.values()) clearTimeout(timer);
+    finalizers.clear();
   });
 }
 
 OBR.onReady(() => {
-  void boot().catch((error) => console.error("[Cortina Cinematográfica]", error));
+  void boot().catch((error) => {
+    console.error("[Cortina Cinematográfica]", error);
+  });
 });
