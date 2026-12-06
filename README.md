@@ -47,10 +47,8 @@ A suíte cobre geração de matrizes, movimento suave e faixa de acerto dos pino
 
 A interface não exige etapa de compilação. O SDK é importado da distribuição ESM do jsDelivr; os arquivos da extensão são estáticos.
 
-
 ## Cortina Cinematográfica
 
-Nova extensão independente do repositório. Adiciona os comandos contextuais **Ocultar com efeito** e **Revelar com efeito** para transições visuais/sonoras sincronizadas entre participantes. Instalação e ajustes: [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica) e manifesto `https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json`.
+Extensão independente dentro deste repositório. Adiciona os comandos contextuais **Ocultar com fade** e **Revelar com fade** para transições lineares de opacidade sincronizadas entre participantes. Instalação e configuração: [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica) e manifesto `https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json`.
 
-
-Para obter as animações, use exclusivamente os comandos de contexto **Ocultar com efeito** e **Revelar com efeito** da extensão; o comando nativo de ocultar do Owlbear permanece imediato.
+A Cortina Cinematográfica usa somente um fade linear simples; o comando nativo de ocultar do Owlbear continua imediato.
