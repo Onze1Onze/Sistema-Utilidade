@@ -1,16 +1,9 @@
 {
   "name": "Cortina Cinematográfica",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "manifest_version": 1,
-  "description": "Oculta e revela objetos do Owlbear com um fade linear sincronizado e áudio local.",
+  "description": "Um único comando para alternar a visibilidade dos objetos com fade linear.",
   "author": "Onze1Onze",
   "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg",
-  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/background.html",
-  "action": {
-    "title": "Cortina Cinematográfica",
-    "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg",
-    "popover": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/index.html",
-    "width": 410,
-    "height": 570
-  }
+  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/background.html"
 }
