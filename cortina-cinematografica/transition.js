@@ -6,26 +6,30 @@ export function createTransition(targetVisible, now = Date.now(), id = null) {
   return {
     id: id || makeId(),
     targetVisible: Boolean(targetVisible),
-    startedAt: Number(now),
+    phase: "preparing",
+    createdAt: Number(now),
+    startedAt: null,
     duration: FADE_DURATION
   };
 }
 
-export function createEffectUniforms(transition) {
-  return [
-    { name: "startTime", value: Number(transition.startedAt) / 1000 },
-    { name: "duration", value: FADE_DURATION / 1000 },
-    { name: "targetVisible", value: transition.targetVisible ? 1 : 0 }
-  ];
-}
-
 export function getTransitionProgress(transition, now = Date.now()) {
+  const targetVisible = Boolean(transition?.targetVisible);
+
+  if (transition?.phase !== "running" || transition.startedAt == null) {
+    return targetVisible ? 0 : 1;
+  }
+
   const elapsed = Math.max(0, Number(now) - Number(transition.startedAt));
   const progress = Math.min(1, elapsed / FADE_DURATION);
-  return transition.targetVisible ? progress : 1 - progress;
+  return targetVisible ? progress : 1 - progress;
 }
 
 export function isTransitionComplete(transition, now = Date.now()) {
+  if (transition?.phase !== "running" || transition.startedAt == null) {
+    return false;
+  }
+
   return Number(now) - Number(transition.startedAt) >= FADE_DURATION;
 }
 
