@@ -5,11 +5,13 @@ import {
   FADE_DURATION,
   createTransition,
   createEffectUniforms
-} from "./transition.js";
+} from "./transition.js?v=1.0.4";
 
-const ICON_URL = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg";
+const ICON_URL = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg?v=1.0.4";
 
-// Um único fade linear. O código do shader fica aqui, sem arquivos ou efeitos externos.
+// Effect ATTACHMENT precisa compartilhar a transformação do objeto-pai.
+// Sem position/rotation/scale, modelView calcula a amostra fora do token,
+// e scene.eval retorna preto — o retângulo preto visto na versão anterior.
 const FADE_SHADER = [
   "uniform shader scene;",
   "uniform mat3 modelView;",
@@ -17,7 +19,7 @@ const FADE_SHADER = [
   "uniform float startTime;",
   "uniform float duration;",
   "uniform float targetVisible;",
-  "half4 main(float2 coord) {",
+  "half4 main(vec2 coord) {",
   "  vec2 uv = (vec3(coord, 1.0) * modelView).xy;",
   "  half4 source = scene.eval(uv);",
   "  float elapsed = clamp((time - startTime) / max(duration, 0.001), 0.0, 1.0);",
@@ -25,6 +27,34 @@ const FADE_SHADER = [
   "  return source * opacity;",
   "}"
 ].join("\n");
+
+// Effects pertencem à camada POST_PROCESS, que possui uma ordem z própria.
+// Codificamos a camada original e o zIndex do item no zIndex do Effect para
+// manter o processamento na mesma ordem visual do objeto ao qual está preso.
+const LAYER_PRIORITY = {
+  MAP: 0,
+  GRID: 1,
+  DRAWING: 2,
+  PROP: 3,
+  MOUNT: 4,
+  CHARACTER: 5,
+  ATTACHMENT: 6,
+  NOTE: 7,
+  TEXT: 8,
+  RULER: 9,
+  FOG: 10,
+  POINTER: 11,
+  POST_PROCESS: 12,
+  CONTROL: 13,
+  POPOVER: 14
+};
+const LAYER_BAND_SIZE = Math.floor(Number.MAX_SAFE_INTEGER / 15);
+
+function getLayerZIndex(item) {
+  const priority = LAYER_PRIORITY[item.layer] ?? 0;
+  const withinBand = ((item.zIndex % LAYER_BAND_SIZE) + LAYER_BAND_SIZE) % LAYER_BAND_SIZE;
+  return priority * LAYER_BAND_SIZE + withinBand;
+}
 
 const activeEffects = new Map();
 const finalizers = new Map();
@@ -67,6 +97,15 @@ async function startLocalFade(item, transition) {
   const effect = buildEffect()
     .effectType("ATTACHMENT")
     .attachedTo(item.id)
+    // Obrigatório: modelView só amostra a cena no local certo quando o
+    // Effect recebe a mesma transformação do item original.
+    .position(item.position)
+    .rotation(item.rotation)
+    .scale(item.scale)
+    .visible(item.visible)
+    .zIndex(getLayerZIndex(item))
+    .disableAutoZIndex(true)
+    .disableAttachmentBehavior(["COPY"])
     .sksl(FADE_SHADER)
     .uniforms(createEffectUniforms(transition))
     .blendMode("SRC")
@@ -164,13 +203,10 @@ function processSceneItems(items) {
 async function toggleSelectedVisibility(context) {
   if (role !== "GM" || !Array.isArray(context.items) || context.items.length === 0) return;
 
-  // Se todos estão visíveis, oculta. Se algum está oculto, revela a seleção inteira.
   const targetVisible = !context.items.every((item) => item.visible !== false);
 
   await OBR.scene.items.updateItems(context.items, (items) => {
     for (const item of items) {
-      // Para revelar, primeiro torna o item renderizável; para ocultar, só muda
-      // visible no final do fade. A transição compartilhada sincroniza os clientes.
       if (targetVisible) item.visible = true;
 
       item.metadata = item.metadata || {};
@@ -208,7 +244,7 @@ async function boot() {
       try {
         processSceneItems(await OBR.scene.items.getItems());
       } catch {
-        // A cena ainda pode estar sincronizando.
+        // A cena ainda está sincronizando.
       }
       return;
     }
