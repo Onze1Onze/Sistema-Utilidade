@@ -1,9 +1,9 @@
 {
   "name": "Cortina Cinematográfica",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "manifest_version": 1,
   "description": "Um único comando para alternar a visibilidade dos objetos com fade linear.",
   "author": "Onze1Onze",
-  "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg?v=1.0.4",
-  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/background.html?v=1.0.4"
+  "icon": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/icon.svg?v=1.0.5",
+  "background_url": "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/background.html?v=1.0.5"
 }
