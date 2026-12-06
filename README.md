@@ -49,6 +49,4 @@ A interface não exige etapa de compilação. O SDK é importado da distribuiç�
 
 ## Cortina Cinematográfica
 
-Extensão independente dentro deste repositório. Adiciona os comandos contextuais **Ocultar com fade** e **Revelar com fade** para transições lineares de opacidade sincronizadas entre participantes. Instalação e configuração: [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica) e manifesto `https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json`.
-
-A Cortina Cinematográfica usa somente um fade linear simples; o comando nativo de ocultar do Owlbear continua imediato.
+Extensão mínima para alternar a visibilidade dos objetos selecionados com um fade linear de 700 ms. Possui um único comando contextual: **Alternar visibilidade com fade**. Instalação: [manifesto](https://raw.githubusercontent.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/manifest.json) e [documentação](https://github.com/Onze1Onze/Sistema-Utilidade/tree/main/cortina-cinematografica).
