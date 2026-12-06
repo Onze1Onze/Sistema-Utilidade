@@ -6,47 +6,26 @@ import {
 
 const AUDIO = { hide: "./assets/audio/whoosh.ogg", reveal: "./assets/audio/reveal.ogg" };
 const ASSET_BASE = "https://rawcdn.githack.com/Onze1Onze/Sistema-Utilidade/main/cortina-cinematografica/assets/";
+
+// Fade linear puro. O shader não possui dissolução, ruído, varredura ou easing.
+// SRC é obrigatório: o padrão do EffectBuilder é SRC_OVER; como o shader lê a
+// própria cena, SRC_OVER mistura a amostra sem remover a imagem original.
 const SHADER = [
   "uniform shader scene;",
   "uniform mat3 modelView;",
-  "uniform vec2 size;",
   "uniform float time;",
   "uniform float startTime;",
   "uniform float duration;",
   "uniform float targetVisible;",
-  "uniform float style;",
-  "uniform float seed;",
   "half4 main(float2 coord) {",
   "  vec2 uv = (vec3(coord, 1.0) * modelView).xy;",
   "  half4 color = scene.eval(uv);",
-  "  vec2 p = coord / size;",
   "  float elapsed = clamp((time - startTime) / max(duration, 0.001), 0.0, 1.0);",
-  "  float progress = mix(1.0 - elapsed, elapsed, targetVisible);",
-  "  float mask = progress;",
-  "  if (style > 0.5 && style < 1.5) {",
-  "    float n = fract(sin(dot(floor(coord / 4.0), vec2(12.9898, 78.233)) + seed) * 43758.5453);",
-  "    mask = smoothstep(n - 0.055, n + 0.055, progress);",
-  "  } else if (style > 1.5 && style < 2.5) {",
-  "    float edge = progress * 1.18 - 0.09;",
-  "    mask = 1.0 - smoothstep(edge - 0.035, edge + 0.035, p.y);",
-  "  } else if (style > 2.5 && style < 3.5) {",
-  "    float row = floor(p.y * 28.0);",
-  "    float jitter = (fract(sin(row * 12.9898 + seed) * 43758.5453) - 0.5) * 0.22;",
-  "    float edge = progress * 1.18 - 0.09 + jitter;",
-  "    mask = 1.0 - smoothstep(edge - 0.04, edge + 0.04, p.y);",
-  "  } else if (style > 3.5) {",
-  "    float aspect = size.x / max(size.y, 1.0);",
-  "    float dist = length((p - vec2(0.5)) * vec2(aspect, 1.0));",
-  "    float maxDist = 0.5 * length(vec2(aspect, 1.0));",
-  "    float normalizedDist = dist / max(maxDist, 0.001);",
-  "    float edge = progress * 1.08 - 0.04;",
-  "    mask = 1.0 - smoothstep(edge - 0.045, edge + 0.045, normalizedDist);",
-  "  }",
-  "  return color * clamp(mask, 0.0, 1.0);",
+  "  float opacity = mix(1.0 - elapsed, elapsed, targetVisible);",
+  "  return color * opacity;",
   "}"
 ].join("\n");
 
-const EFFECT_STYLE = { fade: 0, dissolve: 1, scan: 2, glitch: 3, radial: 4 };
 const activeEffects = new Map();
 const finalizers = new Map();
 let role = "PLAYER";
@@ -64,7 +43,7 @@ function playTransitionSound(transition) {
     const playback = audio.play();
     if (playback && typeof playback.catch === "function") playback.catch(() => {});
   } catch {
-    // O navegador pode bloquear eventos de áudio recebidos sem gesto local do jogador.
+    // O navegador pode bloquear áudio iniciado por um evento remoto.
   }
 }
 
@@ -86,14 +65,13 @@ async function startLocalTransition(item, transition) {
 
   const state = { transition, effectId: null, cleanupTimer: null, cancelled: false };
   activeEffects.set(item.id, state);
+
   const effect = buildEffect()
     .effectType("ATTACHMENT")
     .attachedTo(item.id)
     .sksl(SHADER)
-    .uniforms([
-      ...createEffectUniforms(transition, Math.random() * 1000),
-      { name: "style", value: EFFECT_STYLE[transition.effect] ?? 0 }
-    ])
+    .uniforms(createEffectUniforms(transition))
+    .blendMode("SRC")
     .locked(true)
     .disableHit(true)
     .layer("POST_PROCESS")
@@ -107,15 +85,14 @@ async function startLocalTransition(item, transition) {
     }
     state.effectId = effect.id;
     playTransitionSound(transition);
-    // O shader usa o uniform interno "time" do Owlbear e avança na GPU.
-    // Assim não há chamadas updateItems a cada frame nem dependência de RAF.
+
     const duration = Math.max(1, Number(transition.duration) || 1);
     state.cleanupTimer = window.setTimeout(
       () => { void removeEffect(item.id, state); },
       duration + 1200
     );
   } catch (error) {
-    console.warn("[Cortina Cinematográfica] Não foi possível criar o efeito local:", error);
+    console.warn("[Cortina Cinematográfica] Não foi possível criar o fade local:", error);
     activeEffects.delete(item.id);
   }
 }
@@ -135,6 +112,7 @@ function processSceneItems(items) {
       if (activeEffects.has(item.id)) void removeEffect(item.id);
     }
   }
+
   for (const id of [...activeEffects.keys()]) {
     if (!seen.has(id)) void removeEffect(id);
   }
@@ -171,7 +149,7 @@ function scheduleFinalizer(itemId, transition) {
         }
       });
     } catch (error) {
-      console.warn("[Cortina Cinematográfica] Falha ao finalizar transição:", error);
+      console.warn("[Cortina Cinematográfica] Falha ao finalizar fade:", error);
     }
   }, wait + 60);
   finalizers.set(itemId, timer);
@@ -181,6 +159,7 @@ async function runVisibilityTransition(context) {
   if (role !== "GM" || !context.items || context.items.length === 0) return;
   const settings = await readSettings();
   const targetVisible = !context.items.every((item) => item.visible !== false);
+
   await OBR.scene.items.updateItems(context.items, (items) => {
     for (const item of items) {
       if (targetVisible) item.visible = true;
@@ -196,12 +175,12 @@ function registerContextMenu() {
     icons: [
       {
         icon: ASSET_BASE + "hide.svg",
-        label: "Ocultar com efeito",
+        label: "Ocultar com fade",
         filter: { every: [{ key: "visible", value: true }] }
       },
       {
         icon: ASSET_BASE + "show.svg",
-        label: "Revelar com efeito"
+        label: "Revelar com fade"
       }
     ],
     onClick(context) { void runVisibilityTransition(context); }
@@ -214,9 +193,10 @@ async function boot() {
   if (role === "GM") registerContextMenu();
   OBR.scene.items.onChange(processSceneItems);
   processSceneItems(await OBR.scene.items.getItems());
+
   OBR.scene.onReadyChange(async (ready) => {
     if (ready) {
-      try { processSceneItems(await OBR.scene.items.getItems()); } catch { /* a cena ainda está sincronizando */ }
+      try { processSceneItems(await OBR.scene.items.getItems()); } catch { /* cena ainda sincronizando */ }
     } else {
       for (const id of [...activeEffects.keys()]) await removeEffect(id);
       for (const timer of finalizers.values()) clearTimeout(timer);
