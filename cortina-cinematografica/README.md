@@ -1,6 +1,6 @@
 # Cortina Cinematográfica — Owlbear Rodeo
 
-Extensão mínima para alternar a visibilidade dos objetos selecionados com um fade linear de 700 ms.
+Extensão mínima para alternar a visibilidade de objetos selecionados com fade linear de 700 ms.
 
 ## Instalação
 
@@ -15,14 +15,14 @@ No Owlbear Rodeo: Extras → Extensions → Add. Cole o manifesto e ative a exte
 2. Abra o menu de contexto.
 3. Clique em **Alternar visibilidade com fade**.
 
-Se todos os objetos selecionados estiverem visíveis, a extensão os oculta. Se algum estiver oculto, revela todos os selecionados.
+Se todos os objetos selecionados estiverem visíveis, a extensão os oculta. Se algum estiver oculto, revela os objetos ocultos.
 
 ## Implementação
 
-O SDK do Owlbear não expõe opacidade genérica em Item; a propriedade nativa de visibilidade é booleana. A extensão mantém o item visível durante o fade linear e só define `visible = false` no final. Para revelar, define `visible = true` e aumenta a opacidade linearmente.
+O fade de tokens e Props do tipo IMAGE é feito diretamente na textura: cada cliente cria uma cópia local da imagem, preserva seu canal alfa e atualiza a opacidade em intervalos curtos. O objeto original só tem a visibilidade alterada ao iniciar e concluir a transição.
 
-O shader SkSL é escrito diretamente em `background.js`. O Effect é local a cada cliente e precisa copiar exatamente `position`, `rotation`, `scale` e `visible` do objeto original. Esses valores alimentam o uniform interno `modelView`, que é usado por `scene.eval()` para amostrar a cena na posição correta do objeto. Sem essa transformação, a amostra pode vir de uma região vazia e o efeito aparece como um bloco preto.
+A implementação não usa shaders, efeitos POST_PROCESS, sobreposição de tela ou recursos gráficos externos. Isso evita que o processamento da cena cubra o mapa com um retângulo preto. As cópias são locais e não são salvas na cena.
 
-O Effect usa a camada `POST_PROCESS`, `blendMode SRC` e zIndex compatível com a camada original. Não há painel, configurações, sliders, áudio, prévias, bibliotecas de efeitos ou arquivos de efeitos externos. O único recurso visual externo é o ícone da extensão.
+Imagens que não possam ser processadas pelo navegador usam uma troca simples de visibilidade, sem overlay. Objetos que não são imagens também alternam diretamente, pois o SDK não fornece opacidade genérica para esses tipos.
 
-A API de Effects do Owlbear é experimental e local; a renderização deve ser validada em uma sala real.
+Todos os participantes precisam estar com a extensão ativa para renderizar a transição localmente.
