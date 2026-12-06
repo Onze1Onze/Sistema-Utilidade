@@ -180,17 +180,28 @@ async function createLocalFade(item, transition) {
   }
 
   const opacity = initialOpacity(state.transition);
+  let imageContent;
+  let visible = initialVisibility(state.transition);
+
+  try {
+    imageContent = state.fallback
+      ? cloneJson(item.image)
+      : {
+          url: renderPngFrame(state, opacity),
+          mime: "image/png",
+          width: state.bitmap.width,
+          height: state.bitmap.height
+        };
+  } catch (error) {
+    state.fallback = true;
+    visible = true;
+    imageContent = cloneJson(item.image);
+    console.warn("[Cortina Cinematográfica] Não foi possível gerar o PNG transparente; usando troca simples:", error);
+  }
+
   // Sem canvas/CORS, mostramos uma cópia intacta para evitar que o item
   // desapareça enquanto a sala aplica a troca de visibilidade.
-  const visible = state.fallback ? true : initialVisibility(state.transition);
-  const imageContent = state.fallback
-    ? cloneJson(item.image)
-    : {
-        url: renderPngFrame(state, opacity),
-        mime: "image/png",
-        width: state.bitmap.width,
-        height: state.bitmap.height
-      };
+  if (state.fallback) visible = true;
 
   try {
     const clone = buildLocalImage(item, imageContent, state.fallback ? 1 : opacity, visible);
@@ -274,10 +285,32 @@ async function updateLocalFrame(state) {
     state.lastOpacity = opacity;
     state.transformKey = transformKey;
   } catch (error) {
-    console.error("[Cortina Cinematográfica] Falha ao atualizar o quadro do fade:", error);
+    console.error("[Cortina Cinematográfica] Falha ao atualizar o quadro do fade; restaurando a imagem original:", error);
     state.fallback = true;
     if (state.frameTimer) clearInterval(state.frameTimer);
     state.frameTimer = null;
+
+    try {
+      await OBR.scene.local.updateItems(
+        [state.cloneId],
+        (items) => {
+          for (const clone of items) {
+            clone.image = cloneJson(state.item.image);
+            clone.visible = true;
+            clone.position = { ...state.item.position };
+            clone.rotation = state.item.rotation;
+            clone.scale = { ...state.item.scale };
+            clone.layer = state.item.layer;
+            clone.zIndex = Number(state.item.zIndex) + 0.001;
+            if (state.item.text && clone.text) clone.text = cloneJson(state.item.text);
+          }
+        },
+        true
+      );
+      state.lastOpacity = 1;
+    } catch (restoreError) {
+      console.error("[Cortina Cinematográfica] Não foi possível restaurar a imagem original:", restoreError);
+    }
   } finally {
     state.rendering = false;
   }
