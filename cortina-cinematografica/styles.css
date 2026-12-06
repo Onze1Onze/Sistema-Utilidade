@@ -14,9 +14,6 @@ h2{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#d2d5d7;ma
 label{display:block;color:#b8c0c6;font-size:12px;margin:12px 0}
 label output{float:right;color:#d5bb83;font-variant-numeric:tabular-nums}
 input[type=range]{display:block;width:100%;margin-top:8px;accent-color:#b49a68}
-select{display:block;width:100%;margin-top:7px;height:36px;border:1px solid #444d54;border-radius:0;background:#0c1013;color:#e7e9eb;padding:0 8px;font-size:12px}
-.preview-row{display:flex;align-items:center;gap:10px;margin-top:12px}
-.sample{height:42px;display:grid;place-items:center;flex:1;border:1px solid #62543b;background:linear-gradient(135deg,#2f3336,#171b1e);color:#d8c49a;font:600 10px ui-monospace,monospace;letter-spacing:.16em}
 button{font:600 11px system-ui,sans-serif;cursor:pointer}
 .secondary{height:34px;padding:0 12px;border:1px solid #475159;border-radius:0;background:#1b2227;color:#e0e4e7}
 .secondary:hover{background:#252e34;border-color:#8d7954}
@@ -27,5 +24,4 @@ button{font:600 11px system-ui,sans-serif;cursor:pointer}
 .save{height:42px;border:1px solid #b49a68;border-radius:0;background:#a58c60;color:#101316;font-weight:750;text-transform:uppercase;letter-spacing:.08em}
 .save:hover{background:#c0a779}
 .footnote{margin:0;color:#78838b;font-size:10px;line-height:1.5}
-@media(max-width:420px){#app{padding:13px}h1{font-size:17px}.sample{height:38px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:420px){#app{padding:13px}h1{font-size:17px}}
